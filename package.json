@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "concurrently --kill-others-on-fail -n api,web -c green,cyan \"npm run dev --workspace=@branchnook/api\" \"npm run dev --workspace=@branchnook/web\"",
     "build": "npm run build --workspaces",
+    "build:demo": "npm run build:demo --workspace=@branchnook/web",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint .",
     "test": "npm run test --workspaces"
