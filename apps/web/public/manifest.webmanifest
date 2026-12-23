@@ -1,0 +1,16 @@
+{
+  "name": "BranchNook",
+  "short_name": "BranchNook",
+  "description": "Private family tree",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#1E4D3B",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
