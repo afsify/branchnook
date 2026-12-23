@@ -3,9 +3,9 @@
 > Living source of truth between this Gemini planning chat and Antigravity IDE (Gemini Hydrogen High). Update this file at every approved milestone/slice checkpoint and paste it back into Gemini for review.
 
 ## Current Status
-- **Active Phase:** Milestone 4.2 Completed (Local Preview-Prep Hardening — Zero External Actions); awaiting approval for Milestone 4.3 / deployment preflight
+- **Active Phase:** Milestone 4.3 Local-Prep Completed (Delayed Members/Archived Request-Scoping Fix, `README.md`, & Preview Checklist); awaiting approval for hosted preview provisioning & enforceable access/recipient restriction plan
 - **Last Updated:** 2026-12-23
-- **Workspace Status:** Verified exact path `C:\Users\afsal\Desktop\Projects\BranchNook`. Git is not initialized (`no .git` directory).
+- **Workspace Status:** Verified exact path `C:\Users\afsal\Desktop\Projects\BranchNook`. Git initialized on `main` (`origin` -> `https://github.com/afsify/branchnook.git`, checkpoint commit `5884cd406d3b45b99ad088ad77d75390675a18c1`).
 - **Verified Environment (M0.1):**
   - Node.js: `v22.23.5`
   - npm: `11.4.2`
@@ -34,7 +34,28 @@
 - Co-owners / ownership transfer, optional post-MVP Guest Viewing, photos, maps, GEDCOM, Google OAuth, per-login 2FA, and payments.
 
 ## Latest Checkpoint Log
-- **Completed Slice:** Milestone 4.2 (Local Preview-Prep Hardening — Zero External Actions, Zero Git Init, Zero New Dependencies)
+- **Completed Slice:** Milestone 4.3 Local-Prep (Delayed Members/Archived Race Fix, Recruiter-Facing `README.md`, & Hosted Preview Checklist — Zero External Actions, No Commit/Push/Deploy)
+- **Files Created / Modified (M4.3 Local-Prep):**
+  - **Created:** `README.md` (recruiter-facing overview distinguishing public source repo from undeployed app and local checks from unverified hosted/device checks; fictional data only)
+  - **Modified (Web):** `apps/web/src/App.tsx` (request-scoping guards `activeSpaceIdRef`, `archivedRequestIdRef`, and `membersRequestIdRef` preventing delayed `Members` or `Archived` responses from overwriting state or clearing loading flags after switching spaces), `apps/web/src/App.test.tsx` (reproduced and verified regression test covering delayed stale success, stale error, and loading-state isolation across space switches)
+  - **Docs:** `docs/HANDOFF.md`
+- **Locally Verified (M4.3 Local-Prep):**
+  - `npm run typecheck` -> exited `0` (`@branchnook/api` and `@branchnook/web`)
+  - `npm run lint` -> exited `0` (`eslint .`)
+  - `npm run test --workspace=@branchnook/web` -> exited `0` (`33/33` passed across 14 test files, including independent delayed `Members` and delayed `Archived` space-switch regression tests)
+  - `npm run test --workspace=@branchnook/api -- --no-file-parallelism` (against `127.0.0.1:27018/branchnook_test?replicaSet=rs0`) -> exited `0` (`19/19` passed across 6 test files)
+  - `npm run build` -> exited `0` (`@branchnook/api` `tsc -p tsconfig.json`; `@branchnook/web` `vite build`)
+- **Open Gates (Required Before Hosted Preview Provisioning / Live Email):**
+  - **Preview Access Restriction Gate:** Enforceable preview access control plan (beyond `noindex` / `robots.txt`, which are not access control) must be approved before opening a hosted preview.
+  - **Outbound Email Recipient Restriction Gate:** Enforceable Resend sender/domain and test-recipient restriction plan (zero-budget domain constraint: `onboarding@resend.dev` only delivers to the Resend account owner's email without a verified domain) must be approved before sending live external email.
+  - **Atlas Network Allowlist:** Must use narrow Render regional outbound CIDR blocks (never `0.0.0.0/0`) and a dedicated `branchnook_preview` user.
+- **Still Unverified (Hosted & Hardware Checks):**
+  - Hosted Atlas M0 + Render + Vercel `/api/*` rewrite and same-origin `Secure` cookie behavior
+  - Live Resend HTTPS email delivery (OTP & invites)
+  - Real desktop & real phone verification checklist (fictional data only): auth cookies across reload, OTP/invites, roles & cross-space isolation, `>3s` Render cold-start `"Waking up server..."` notice, and physical touch pan/pinch-to-zoom
+  - Separate real-TV presentation viewport verification (if claiming TV support)
+
+## Previous Checkpoint Log (M4.2)
 - **Dependencies Added:** None (zero new packages; uses Node `v22.23.5` built-in `fetch` for Resend HTTPS transport).
 - **Files Created / Modified (M4.2):**
   - **Modified (Root):** `.gitignore` (added `*.log`, `logs/`), `.env.example` (added `APP_ORIGIN`, `TRUSTED_ORIGINS`, `EMAIL_PROVIDER=smtp`, `RESEND_API_KEY=replace-with-resend-api-key`)

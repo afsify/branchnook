@@ -244,4 +244,317 @@ describe("App", () => {
       vi.useRealTimers();
     }
   });
+
+  it("ignores delayed Members and Archived responses (success, error, and loading clear) after switching spaces", async () => {
+    const spaceAId = "65a111111111111111111111";
+    const spaceBId = "65a222222222222222222222";
+
+    mockAuthClient.useSession.mockReturnValue({
+      data: {
+        user: {
+          id: "user-1",
+          email: "asha@example.test",
+          name: "Asha Nair",
+          emailVerified: true,
+        },
+        session: { id: "sess-1" },
+      },
+      isPending: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    let resolveSpaceAMembers!: (res: Response) => void;
+    let rejectOrErrorSpaceAArchived!: (res: Response) => void;
+    let resolveSpaceBMembers!: (res: Response) => void;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/healthz")) {
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            service: "branchnook-api",
+            timestamp: "2026-12-23T00:00:00.000Z",
+          }),
+        } as Response;
+      }
+      if (url.endsWith("/api/spaces")) {
+        return {
+          ok: true,
+          json: async () => ({
+            spaces: [
+              { id: spaceAId, name: "Space Alpha", role: "owner" },
+              { id: spaceBId, name: "Space Beta", role: "owner" },
+            ],
+          }),
+        } as Response;
+      }
+      if (url.includes(`/api/spaces/${spaceAId}/tree`)) {
+        return {
+          ok: true,
+          json: async () => ({
+            space: { id: spaceAId, name: "Space Alpha", myRole: "owner" },
+            people: DEMO_FAMILY_TREE.people,
+            relationships: DEMO_FAMILY_TREE.relationships,
+          }),
+        } as Response;
+      }
+      if (url.includes(`/api/spaces/${spaceBId}/tree`)) {
+        return {
+          ok: true,
+          json: async () => ({
+            space: { id: spaceBId, name: "Space Beta", myRole: "owner" },
+            people: DEMO_FAMILY_TREE.people,
+            relationships: DEMO_FAMILY_TREE.relationships,
+          }),
+        } as Response;
+      }
+      if (url.includes(`/api/spaces/${spaceAId}/members`)) {
+        return new Promise<Response>((resolve) => {
+          resolveSpaceAMembers = resolve;
+        });
+      }
+      if (url.includes(`/api/spaces/${spaceAId}/archived`)) {
+        return new Promise<Response>((resolve) => {
+          rejectOrErrorSpaceAArchived = resolve;
+        });
+      }
+      if (url.includes(`/api/spaces/${spaceBId}/members`)) {
+        return new Promise<Response>((resolve) => {
+          resolveSpaceBMembers = resolve;
+        });
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Space Alpha" })
+      ).toBeInTheDocument();
+    });
+
+    // Trigger delayed Members & Archived requests in Space Alpha
+    fireEvent.click(screen.getByRole("button", { name: "Members & Invites" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+
+    // Switch to Space Beta before Space Alpha's requests resolve
+    fireEvent.change(screen.getByLabelText("Active family space"), {
+      target: { value: spaceBId },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Space Beta" })
+      ).toBeInTheDocument();
+    });
+
+    // Start Members request in Space Beta (stays loading while Space Alpha resolves)
+    fireEvent.click(screen.getByRole("button", { name: "Members & Invites" }));
+    expect(screen.getByText("Loading members...")).toBeInTheDocument();
+
+    // Resolve delayed Space Alpha Members (stale success) & Archived (stale error)
+    await act(async () => {
+      resolveSpaceAMembers({
+        ok: true,
+        json: async () => ({
+          members: [
+            {
+              id: "stale-m-1",
+              name: "Stale Alpha Member",
+              email: "stale.alpha@example.test",
+              role: "editor",
+              linkedPersonId: null,
+              linkedPersonName: null,
+              joinedAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+          pendingInvites: [],
+        }),
+      } as Response);
+      rejectOrErrorSpaceAArchived({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: "Stale Alpha Archived Error" }),
+      } as Response);
+    });
+
+    // Space Beta must STILL be loading its own Members request and show zero stale Alpha data/errors
+    expect(screen.getByText("Loading members...")).toBeInTheDocument();
+    expect(screen.queryByText("Stale Alpha Member")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Stale Alpha Archived Error")
+    ).not.toBeInTheDocument();
+
+    // Now resolve Space Beta Members
+    await act(async () => {
+      resolveSpaceBMembers({
+        ok: true,
+        json: async () => ({
+          members: [
+            {
+              id: "beta-m-1",
+              name: "Beta Owner",
+              email: "beta.owner@example.test",
+              role: "owner",
+              linkedPersonId: null,
+              linkedPersonName: null,
+              joinedAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+          pendingInvites: [],
+        }),
+      } as Response);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Beta Owner")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("Stale Alpha Member")).not.toBeInTheDocument();
+  });
+
+  it("ignores delayed Archived 500 error and loading clear while Space Beta Archived drawer is pending", async () => {
+    const spaceAId = "65a111111111111111111111";
+    const spaceBId = "65a222222222222222222222";
+
+    mockAuthClient.useSession.mockReturnValue({
+      data: {
+        user: {
+          id: "user-1",
+          email: "asha@example.test",
+          name: "Asha Nair",
+          emailVerified: true,
+        },
+        session: { id: "sess-1" },
+      },
+      isPending: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    let resolveSpaceAArchived!: (res: Response) => void;
+    let resolveSpaceBArchived!: (res: Response) => void;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/healthz")) {
+        return {
+          ok: true,
+          json: async () => ({
+            ok: true,
+            service: "branchnook-api",
+            timestamp: "2026-12-23T00:00:00.000Z",
+          }),
+        } as Response;
+      }
+      if (url.endsWith("/api/spaces")) {
+        return {
+          ok: true,
+          json: async () => ({
+            spaces: [
+              { id: spaceAId, name: "Space Alpha", role: "owner" },
+              { id: spaceBId, name: "Space Beta", role: "owner" },
+            ],
+          }),
+        } as Response;
+      }
+      if (url.includes(`/api/spaces/${spaceAId}/tree`)) {
+        return {
+          ok: true,
+          json: async () => ({
+            space: { id: spaceAId, name: "Space Alpha", myRole: "owner" },
+            people: DEMO_FAMILY_TREE.people,
+            relationships: DEMO_FAMILY_TREE.relationships,
+          }),
+        } as Response;
+      }
+      if (url.includes(`/api/spaces/${spaceBId}/tree`)) {
+        return {
+          ok: true,
+          json: async () => ({
+            space: { id: spaceBId, name: "Space Beta", myRole: "owner" },
+            people: DEMO_FAMILY_TREE.people,
+            relationships: DEMO_FAMILY_TREE.relationships,
+          }),
+        } as Response;
+      }
+      if (url.includes(`/api/spaces/${spaceAId}/archived`)) {
+        return new Promise<Response>((resolve) => {
+          resolveSpaceAArchived = resolve;
+        });
+      }
+      if (url.includes(`/api/spaces/${spaceBId}/archived`)) {
+        return new Promise<Response>((resolve) => {
+          resolveSpaceBArchived = resolve;
+        });
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response;
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Space Alpha" })
+      ).toBeInTheDocument();
+    });
+
+    // Open Archived in Space Alpha (request stays pending)
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+
+    // Switch to Space Beta and open Space Beta's Archived drawer
+    fireEvent.change(screen.getByLabelText("Active family space"), {
+      target: { value: spaceBId },
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Space Beta" })
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Archived" }));
+    expect(screen.getByText("Loading archived...")).toBeInTheDocument();
+
+    // Resolve delayed Space Alpha Archived with HTTP 500
+    await act(async () => {
+      resolveSpaceAArchived({
+        ok: false,
+        status: 500,
+        json: async () => ({}),
+      } as Response);
+    });
+
+    // Space Beta Archived drawer must stay loading and must NOT show "HTTP 500"
+    expect(screen.getByText("Loading archived...")).toBeInTheDocument();
+    expect(screen.queryByText("HTTP 500")).not.toBeInTheDocument();
+
+    // Resolve Space Beta Archived with its own archived person
+    await act(async () => {
+      resolveSpaceBArchived({
+        ok: true,
+        json: async () => ({
+          people: [
+            {
+              id: "65a333333333333333333333",
+              displayName: "Beta Archived Person",
+              birthYear: 1950,
+              deathYear: null,
+              lifeStatus: "unknown",
+              place: null,
+              version: 1,
+            },
+          ],
+        }),
+      } as Response);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Beta Archived Person")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("HTTP 500")).not.toBeInTheDocument();
+  });
 });

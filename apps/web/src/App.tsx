@@ -136,6 +136,10 @@ export function App() {
   );
   const centerNonceRef = useRef(0);
   const lastInitiatorRef = useRef<HTMLElement | null>(null);
+  const activeSpaceIdRef = useRef<string | null>(activeSpaceId);
+  activeSpaceIdRef.current = activeSpaceId;
+  const archivedRequestIdRef = useRef(0);
+  const membersRequestIdRef = useRef(0);
   const { preference, setPreference } = useTheme();
 
   useEffect(() => {
@@ -147,14 +151,18 @@ export function App() {
   }, []);
 
   const resetSpaceTransientUi = useCallback(() => {
+    archivedRequestIdRef.current += 1;
+    membersRequestIdRef.current += 1;
     setSelectedPersonId(null);
     setAddingForPersonId(null);
     setShowArchived(false);
     setArchivedPeople([]);
+    setArchivedLoading(false);
     setArchivedError(null);
     setShowMembers(false);
     setMembers([]);
     setPendingInvites([]);
+    setMembersLoading(false);
     setMembersError(null);
     setUndoUnlink(null);
     setFormError(null);
@@ -225,31 +233,56 @@ export function App() {
   );
 
   const loadArchived = useCallback(async () => {
-    if (!activeSpaceId) return;
+    const requestedSpaceId = activeSpaceId;
+    if (!requestedSpaceId || activeSpaceIdRef.current !== requestedSpaceId) {
+      return;
+    }
+    const reqId = ++archivedRequestIdRef.current;
     setArchivedLoading(true);
     setArchivedError(null);
     try {
-      const res = await fetch(`/api/spaces/${activeSpaceId}/archived`);
+      const res = await fetch(`/api/spaces/${requestedSpaceId}/archived`);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
       const data = (await res.json()) as { people?: CanonicalPerson[] };
+      if (
+        activeSpaceIdRef.current !== requestedSpaceId ||
+        archivedRequestIdRef.current !== reqId
+      ) {
+        return;
+      }
       setArchivedPeople(data.people ?? []);
     } catch (err) {
+      if (
+        activeSpaceIdRef.current !== requestedSpaceId ||
+        archivedRequestIdRef.current !== reqId
+      ) {
+        return;
+      }
       setArchivedError(
         err instanceof Error ? err.message : "Failed to load archived people"
       );
     } finally {
-      setArchivedLoading(false);
+      if (
+        activeSpaceIdRef.current === requestedSpaceId &&
+        archivedRequestIdRef.current === reqId
+      ) {
+        setArchivedLoading(false);
+      }
     }
   }, [activeSpaceId]);
 
   const loadMembersAndInvites = useCallback(async () => {
-    if (!activeSpaceId) return;
+    const requestedSpaceId = activeSpaceId;
+    if (!requestedSpaceId || activeSpaceIdRef.current !== requestedSpaceId) {
+      return;
+    }
+    const reqId = ++membersRequestIdRef.current;
     setMembersLoading(true);
     setMembersError(null);
     try {
-      const res = await fetch(`/api/spaces/${activeSpaceId}/members`);
+      const res = await fetch(`/api/spaces/${requestedSpaceId}/members`);
       const data = (await res.json()) as {
         members?: SpaceMemberItem[];
         pendingInvites?: SpacePendingInviteItem[];
@@ -258,14 +291,31 @@ export function App() {
       if (!res.ok) {
         throw new Error(data.error ?? `HTTP ${res.status}`);
       }
+      if (
+        activeSpaceIdRef.current !== requestedSpaceId ||
+        membersRequestIdRef.current !== reqId
+      ) {
+        return;
+      }
       setMembers(data.members ?? []);
       setPendingInvites(data.pendingInvites ?? []);
     } catch (err) {
+      if (
+        activeSpaceIdRef.current !== requestedSpaceId ||
+        membersRequestIdRef.current !== reqId
+      ) {
+        return;
+      }
       setMembersError(
         err instanceof Error ? err.message : "Failed to load members"
       );
     } finally {
-      setMembersLoading(false);
+      if (
+        activeSpaceIdRef.current === requestedSpaceId &&
+        membersRequestIdRef.current === reqId
+      ) {
+        setMembersLoading(false);
+      }
     }
   }, [activeSpaceId]);
 
