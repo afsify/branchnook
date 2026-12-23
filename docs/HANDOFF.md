@@ -3,9 +3,9 @@
 > Living source of truth between this Gemini planning chat and Antigravity IDE (Gemini Hydrogen High). Update this file at every approved milestone/slice checkpoint and paste it back into Gemini for review.
 
 ## Current Status
-- **Active Phase:** Milestone 4.3 Local-Prep Completed (Delayed Members/Archived Request-Scoping Fix, `README.md`, & Preview Checklist); awaiting approval for hosted preview provisioning & enforceable access/recipient restriction plan
+- **Active Phase:** Demo v2 Reference-Matching Polish Completed Locally (Canvas-Focused Tree Layout, Focused Branch/Full Tree Toggle, Concise Line-Grouped `Ancestors`, Scannable `DemoListView`, Compact `DemoPersonInspector` & Mobile Preview Bar); awaiting review before publishing anything
 - **Last Updated:** 2026-12-23
-- **Workspace Status:** Verified exact path `C:\Users\afsal\Desktop\Projects\BranchNook`. Git initialized on `main` (`origin` -> `https://github.com/afsify/branchnook.git`, checkpoint commit `5884cd406d3b45b99ad088ad77d75390675a18c1`).
+- **Workspace Status:** Verified exact `BranchNook` workspace root. Git initialized on `main` (`origin` -> `https://github.com/afsify/branchnook.git`, checkpoint commit `5884cd406d3b45b99ad088ad77d75390675a18c1`).
 - **Verified Environment (M0.1):**
   - Node.js: `v22.23.5`
   - npm: `11.4.2`
@@ -34,7 +34,23 @@
 - Co-owners / ownership transfer, optional post-MVP Guest Viewing, photos, maps, GEDCOM, Google OAuth, per-login 2FA, and payments.
 
 ## Latest Checkpoint Log
-- **Completed Slice:** Milestone 4.3 Local-Prep (Delayed Members/Archived Race Fix, Recruiter-Facing `README.md`, & Hosted Preview Checklist — Zero External Actions, No Commit/Push/Deploy)
+- **Completed Slice:** BranchNook Demo v2 Reference-Matching Polish (Local Only — Zero New Dependencies, Zero Edits to Shared App/Theme/Global CSS/Workflow, No Commit/Push/Deploy)
+- **Files Created / Modified (Demo v2 Total):**
+  - **Created:** `apps/web/public/demo-icon.svg`, `apps/web/src/demo/BrandMark.tsx`, `apps/web/src/demo/useDemoPalette.ts`, `apps/web/src/demo/demo.css`, `apps/web/src/demo/demoUtils.ts`, `apps/web/src/demo/DemoPersonNode.tsx`, `apps/web/src/demo/DemoTreeCanvas.tsx`, `apps/web/src/demo/AncestorsView.tsx`, `apps/web/src/demo/AncestorsView.test.tsx`, `apps/web/src/demo/DemoListView.tsx`, `apps/web/src/demo/DemoListView.test.tsx`, `apps/web/src/demo/DemoPersonInspector.tsx`, `apps/web/src/demo/DemoPersonInspector.test.tsx`, `apps/web/src/tree/ancestorLineage.ts`, `apps/web/src/tree/ancestorLineage.test.ts`
+  - **Modified:** `apps/web/demo/index.html`, `apps/web/src/demo/demoMain.tsx`, `apps/web/src/demo/DemoApp.tsx`, `apps/web/src/demo/DemoApp.test.tsx`, `docs/ROADMAP.md`, `docs/HANDOFF.md`
+- **Locally Verified (Demo v2 Final Mobile UX & Accessibility Pass):**
+  - `npm run typecheck` -> exited `0` (`@branchnook/api` and `@branchnook/web`)
+  - `npm run lint` -> exited `0` (`eslint .`, `0` errors, `0` warnings)
+  - `npm run test --workspace=@branchnook/web` -> exited `0` (`43/43` passed across `19` test files, including collapse button independence and `Expand tree` modal focus containment / `inert` background / `Escape` / focus-restore tests in `DemoApp.test.tsx`)
+  - `npm run build` -> exited `0` (regular build unchanged)
+  - `npm run build:demo` -> exited `0` (`apps/web/dist-demo`)
+  - **Headless Chrome CDP Verification (`1440×900`, `768×900`, `390×844` Light/Dark, `360×780` Light/Dark):**
+    - Verified desktop, Ancestors, List, Dark mode, normal mobile, expanded-tree, and expanded-profile views with zero horizontal overflow, zero `/api` requests, zero failed assets, and zero console/page errors.
+    - Verified `Expand tree` dialog semantics (`role="dialog"`, `aria-modal="true"`), `inert` + `aria-hidden` on covered background regions, background scroll lock, bidirectional `Tab`/`Shift+Tab` focus containment (both with and without the person inspector open), preserved pan/zoom/selection across open/close, and focus restoration to `Expand tree` on exit.
+- **Physical Device Verification (Android Phone):**
+  - Real Android phone check passed over temporary same-Wi-Fi LAN preview (stopped / no public tunnel): `Expand tree`, physical touch pan and multi-touch pinch-to-zoom, selecting a person, and closing expanded view without losing selection or zoom.
+
+## Previous Checkpoint Log (M4.3 Local-Prep)
 - **Files Created / Modified (M4.3 Local-Prep):**
   - **Created:** `README.md` (recruiter-facing overview distinguishing public source repo from undeployed app and local checks from unverified hosted/device checks; fictional data only)
   - **Modified (Web):** `apps/web/src/App.tsx` (request-scoping guards `activeSpaceIdRef`, `archivedRequestIdRef`, and `membersRequestIdRef` preventing delayed `Members` or `Archived` responses from overwriting state or clearing loading flags after switching spaces), `apps/web/src/App.test.tsx` (reproduced and verified regression test covering delayed stale success, stale error, and loading-state isolation across space switches)
