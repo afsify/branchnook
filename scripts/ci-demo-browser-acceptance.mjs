@@ -311,11 +311,14 @@ async function run() {
       () => cdp.eval(`Boolean(document.querySelector("section.bn-demo-list-view"))`),
       "List view section"
     );
+    await cdp.send("Page.bringToFront");
     const targetName = await cdp.eval(`(() => {
       const btn = Array.from(document.querySelectorAll("button.bn-demo-list-select-btn"))
         .find((b) => !b.textContent.includes("Leo Brooks"));
       if (!btn) return null;
+      btn.scrollIntoView({ block: "center" });
       btn.focus();
+      if (document.activeElement !== btn || !document.hasFocus()) return null;
       return btn.querySelector(".bn-demo-list-name")?.textContent?.trim() || null;
     })()`);
     assert(targetName, "Could not find non-default person in List view");
@@ -324,6 +327,8 @@ async function run() {
       type: "keyDown",
       key: "Enter",
       code: "Enter",
+      text: "\r",
+      unmodifiedText: "\r",
       windowsVirtualKeyCode: 13,
       nativeVirtualKeyCode: 13,
     });
@@ -335,10 +340,23 @@ async function run() {
       nativeVirtualKeyCode: 13,
     });
 
-    await waitFor(
-      () => cdp.eval(`document.querySelector("h2#bn-demo-profile-title")?.textContent?.trim() === ${JSON.stringify(targetName)}`),
-      `inspector updated via keyboard Enter to ${targetName}`
-    );
+    try {
+      await waitFor(
+        () => cdp.eval(`document.querySelector("h2#bn-demo-profile-title")?.textContent?.trim() === ${JSON.stringify(targetName)} &&
+          [...document.querySelectorAll("button.bn-demo-list-select-btn[aria-pressed='true']")].some(btn =>
+            btn.querySelector(".bn-demo-list-name")?.textContent?.trim() === ${JSON.stringify(targetName)})`),
+        `inspector updated via keyboard Enter to ${targetName}`
+      );
+    } catch (error) {
+      console.error("Fictional demo keyboard state:", await cdp.eval(`({
+        pageFocused: document.hasFocus(),
+        activeTag: document.activeElement?.tagName,
+        activePressed: document.activeElement?.getAttribute("aria-pressed"),
+        selectedNames: [...document.querySelectorAll("button.bn-demo-list-select-btn[aria-pressed='true'] .bn-demo-list-name")].map(node => node.textContent.trim()),
+        inspector: document.querySelector("h2#bn-demo-profile-title")?.textContent?.trim()
+      })`));
+      throw error;
+    }
 
     // 5. Ancestors view check
     await cdp.eval(`
