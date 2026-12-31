@@ -1,15 +1,66 @@
-import ELK, { type ElkNode } from "elkjs/lib/elk.bundled.js";
+import type { ElkNode } from "elkjs/lib/elk.bundled.js";
 import type { LayoutResult, PositionedRenderNode, RenderGraph } from "./types";
 
 export const PERSON_NODE_WIDTH = 220;
 export const PERSON_NODE_HEIGHT = 84;
 export const UNION_NODE_SIZE = 18;
 
-const elk = new ELK();
+export interface ElkLayoutEngine {
+  layout: (graph: ElkNode) => Promise<{
+    children?: {
+      id: string;
+      x?: number;
+      y?: number;
+      width?: number;
+      height?: number;
+    }[];
+    width?: number;
+    height?: number;
+  }>;
+}
+
+let elkInstancePromise: Promise<ElkLayoutEngine> | null = null;
+let elkLoaderOverride: (() => Promise<ElkLayoutEngine>) | null = null;
+
+/**
+ * Test-only hook for verifying shared concurrent loading and recoverable errors.
+ */
+export function setElkLoaderForTests(
+  loader: (() => Promise<ElkLayoutEngine>) | null
+): void {
+  elkLoaderOverride = loader;
+  elkInstancePromise = null;
+}
+
+async function getElkInstance(): Promise<ElkLayoutEngine> {
+  if (elkInstancePromise) {
+    return elkInstancePromise;
+  }
+
+  const loader =
+    elkLoaderOverride ??
+    (async () => {
+      const mod = await import("elkjs/lib/elk.bundled.js");
+      const ElkConstructor = mod.default;
+      return new ElkConstructor() as ElkLayoutEngine;
+    });
+
+  const pending = loader().catch((err) => {
+    // Clear cached promise on failure so subsequent retries can load ELK cleanly.
+    if (elkInstancePromise === pending) {
+      elkInstancePromise = null;
+    }
+    throw err;
+  });
+
+  elkInstancePromise = pending;
+  return pending;
+}
 
 /**
  * Runs deterministic ELK layered layout on a derived RenderGraph, returning
  * positioned nodes and edges without mutating canonical records.
+ * Lazily loads ELK on first non-empty tree layout so welcome/landing bundles stay small.
  */
 export async function layoutRenderGraph(
   graph: RenderGraph
@@ -22,6 +73,8 @@ export async function layoutRenderGraph(
       height: 0,
     };
   }
+
+  const elk = await getElkInstance();
 
   const elkGraph: ElkNode = {
     id: "branchnook-root",

@@ -1,7 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildRenderGraph } from "./buildRenderGraph";
 import { DEMO_FAMILY_TREE } from "./demoFixture";
-import { layoutRenderGraph } from "./layoutTree";
+import {
+  layoutRenderGraph,
+  setElkLoaderForTests,
+  type ElkLayoutEngine,
+} from "./layoutTree";
+
+afterEach(() => {
+  setElkLoaderForTests(null);
+});
 
 describe("layoutRenderGraph", () => {
   it("computes deterministic, finite ELK coordinates for all visible person and union nodes", async () => {
@@ -36,5 +44,70 @@ describe("layoutRenderGraph", () => {
 
     expect(gen1.y).toBeLessThan(gen2.y);
     expect(gen2.y).toBeLessThan(gen3.y);
+  });
+
+  it("shares a single concurrent ELK load across simultaneous calls and recovers cleanly after a load failure", async () => {
+    const graph = buildRenderGraph(DEMO_FAMILY_TREE);
+
+    let resolveEngine!: (engine: ElkLayoutEngine) => void;
+    const loaderSpy = vi
+      .fn<() => Promise<ElkLayoutEngine>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<ElkLayoutEngine>((resolve) => {
+            resolveEngine = resolve;
+          })
+      );
+
+    setElkLoaderForTests(loaderSpy);
+
+    const p1 = layoutRenderGraph(graph);
+    const p2 = layoutRenderGraph(graph);
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+
+    resolveEngine({
+      layout: async (elkGraph) => ({
+        width: 300,
+        height: 200,
+        children: (elkGraph.children ?? []).map((c, idx) => ({
+          id: c.id,
+          x: idx * 20,
+          y: idx * 10,
+          width: c.width ?? 220,
+          height: c.height ?? 84,
+        })),
+      }),
+    });
+
+    const [res1, res2] = await Promise.all([p1, p2]);
+    expect(res1.nodes).toEqual(res2.nodes);
+    expect(loaderSpy).toHaveBeenCalledTimes(1);
+
+    // Simulate failed chunk load followed by clean retry recovery
+    const failingThenRecovering = vi
+      .fn<() => Promise<ElkLayoutEngine>>()
+      .mockRejectedValueOnce(new Error("Transient ELK chunk error"))
+      .mockResolvedValueOnce({
+        layout: async (elkGraph) => ({
+          width: 400,
+          height: 250,
+          children: (elkGraph.children ?? []).map((c) => ({
+            id: c.id,
+            x: 10,
+            y: 20,
+            width: c.width ?? 220,
+            height: c.height ?? 84,
+          })),
+        }),
+      });
+
+    setElkLoaderForTests(failingThenRecovering);
+    await expect(layoutRenderGraph(graph)).rejects.toThrow(
+      "Transient ELK chunk error"
+    );
+
+    const recovered = await layoutRenderGraph(graph);
+    expect(recovered.width).toBe(400);
+    expect(failingThenRecovering).toHaveBeenCalledTimes(2);
   });
 });

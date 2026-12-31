@@ -61,6 +61,7 @@ function DemoTreeCanvasInner({
     result: LayoutResult;
   } | null>(null);
   const [layoutError, setLayoutError] = useState<string | null>(null);
+  const [layoutRetryNonce, setLayoutRetryNonce] = useState(0);
   const [zoomPercent, setZoomPercent] = useState<number>(100);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const hasInitialFramingRef = useRef(false);
@@ -93,7 +94,7 @@ function DemoTreeCanvasInner({
     return () => {
       active = false;
     };
-  }, [renderGraph]);
+  }, [renderGraph, layoutRetryNonce]);
 
   // Reset initial framing when tree scope changes significantly (e.g., Focused branch <-> Full tree or focused person branch)
   useEffect(() => {
@@ -299,7 +300,16 @@ function DemoTreeCanvasInner({
   if (layoutError) {
     return (
       <div className="bn-canvas-error" role="alert">
-        Unable to lay out tree: {layoutError}
+        <p style={{ margin: "0 0 0.75rem" }}>
+          Unable to lay out tree: {layoutError}
+        </p>
+        <button
+          type="button"
+          className="bn-control-btn bn-control-btn--accent"
+          onClick={() => setLayoutRetryNonce((n) => n + 1)}
+        >
+          Retry layout
+        </button>
       </div>
     );
   }

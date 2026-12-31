@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEMO_FAMILY_TREE } from "../tree/demoFixture";
+import { DEMO_ENGLISH_FAMILY_TREE } from "./demoFixture";
 import { DemoListView } from "./DemoListView";
 
 afterEach(() => {
@@ -15,7 +15,7 @@ describe("DemoListView", () => {
 
     const { rerender } = render(
       <DemoListView
-        tree={DEMO_FAMILY_TREE}
+        tree={DEMO_ENGLISH_FAMILY_TREE}
         searchQuery=""
         selectedPersonId="676910000000000000000107"
         onSelectPerson={onSelect}
@@ -29,7 +29,7 @@ describe("DemoListView", () => {
     // No-results state
     rerender(
       <DemoListView
-        tree={DEMO_FAMILY_TREE}
+        tree={DEMO_ENGLISH_FAMILY_TREE}
         searchQuery="zzzz-not-found"
         selectedPersonId="676910000000000000000107"
         onSelectPerson={onSelect}

@@ -1,0 +1,166 @@
+import type { CanonicalFamilyTree } from "../tree/types";
+
+/**
+ * Demo-only Western-style English family tree using the exact same generated 24-hex
+ * ObjectIds, dates, places, life statuses, and relationships as the shared
+ * fictional fixture. Keeps Malayalam script support untouched in the signed-in app.
+ */
+export const DEMO_ENGLISH_FAMILY_TREE: CanonicalFamilyTree = {
+  people: [
+    {
+      id: "676910000000000000000101",
+      displayName: "Arthur Brooks",
+      birthYear: 1942,
+      deathYear: 2018,
+      lifeStatus: "deceased",
+      place: "Thrissur",
+    },
+    {
+      id: "676910000000000000000102",
+      displayName: "Clara Carter",
+      birthYear: 1948,
+      deathYear: null,
+      lifeStatus: "deceased",
+      place: "Palakkad",
+    },
+    {
+      id: "676910000000000000000103",
+      displayName: "Daniel Brooks",
+      birthYear: 1974,
+      deathYear: null,
+      lifeStatus: "living",
+      place: "Kochi",
+    },
+    {
+      id: "676910000000000000000104",
+      displayName: "Hannah Reed",
+      birthYear: 1976,
+      deathYear: null,
+      lifeStatus: "living",
+      place: "Kochi",
+    },
+    {
+      id: "676910000000000000000105",
+      displayName: "Nora Bennett",
+      birthYear: null,
+      deathYear: null,
+      lifeStatus: "unknown",
+      place: null,
+    },
+    {
+      id: "676910000000000000000106",
+      displayName: "Grace Brooks",
+      birthYear: 1978,
+      deathYear: null,
+      lifeStatus: "living",
+      place: "Bengaluru",
+    },
+    {
+      id: "676910000000000000000107",
+      displayName: "Leo Brooks",
+      birthYear: 2004,
+      deathYear: null,
+      lifeStatus: "living",
+      place: "Kochi",
+    },
+    {
+      id: "676910000000000000000108",
+      displayName: "Maya Brooks",
+      birthYear: 2008,
+      deathYear: null,
+      lifeStatus: "living",
+      place: "Kochi",
+    },
+    {
+      id: "676910000000000000000109",
+      displayName: "Owen Brooks",
+      birthYear: null,
+      deathYear: null,
+      lifeStatus: "living",
+      place: "Bengaluru",
+    },
+  ],
+  relationships: [
+    {
+      id: "676920000000000000000201",
+      type: "partner",
+      personAId: "676910000000000000000101",
+      personBId: "676910000000000000000102",
+    },
+    {
+      id: "676920000000000000000202",
+      type: "parent_child",
+      parentId: "676910000000000000000101",
+      childId: "676910000000000000000103",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000203",
+      type: "parent_child",
+      parentId: "676910000000000000000102",
+      childId: "676910000000000000000103",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000204",
+      type: "parent_child",
+      parentId: "676910000000000000000101",
+      childId: "676910000000000000000106",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000205",
+      type: "parent_child",
+      parentId: "676910000000000000000102",
+      childId: "676910000000000000000106",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000206",
+      type: "partner",
+      personAId: "676910000000000000000103",
+      personBId: "676910000000000000000104",
+    },
+    {
+      id: "676920000000000000000207",
+      type: "partner",
+      personAId: "676910000000000000000103",
+      personBId: "676910000000000000000105",
+    },
+    {
+      id: "676920000000000000000208",
+      type: "parent_child",
+      parentId: "676910000000000000000103",
+      childId: "676910000000000000000107",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000209",
+      type: "parent_child",
+      parentId: "676910000000000000000104",
+      childId: "676910000000000000000107",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000210",
+      type: "parent_child",
+      parentId: "676910000000000000000103",
+      childId: "676910000000000000000108",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000211",
+      type: "parent_child",
+      parentId: "676910000000000000000104",
+      childId: "676910000000000000000108",
+      kind: "unspecified",
+    },
+    {
+      id: "676920000000000000000212",
+      type: "parent_child",
+      parentId: "676910000000000000000106",
+      childId: "676910000000000000000109",
+      kind: "adoptive",
+    },
+  ],
+};

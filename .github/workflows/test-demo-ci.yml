@@ -1,0 +1,101 @@
+name: Test Fictional Demo (CI Only)
+
+on:
+  push:
+    branches:
+      - "ci/demo-candidate"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/web/demo/**"
+      - "apps/web/src/demo/**"
+      - "apps/web/src/tree/**"
+      - "apps/web/vite.demo.config.ts"
+      - "apps/web/package.json"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/ci-demo-browser-acceptance.mjs"
+      - ".github/workflows/test-demo-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-demo-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-demo:
+    name: Build, Focused Tests, Isolation Scan & Headless Browser Acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Restore dependencies (scripts disabled)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build fictional demo (tsc + Vite)
+        run: npm run build:demo
+
+      - name: Run focused demo & layout tests
+        run: npm run test --workspace=@branchnook/web -- --maxWorkers=1 src/demo src/tree/layoutTree.test.ts
+
+      - name: Verify dist-demo isolation & base path
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const distDir = path.resolve("apps/web/dist-demo");
+            if (!fs.existsSync(distDir)) {
+              console.error("Missing apps/web/dist-demo");
+              process.exit(1);
+            }
+            const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+              const p = path.join(dir, e.name);
+              return e.isDirectory() ? walk(p) : [p];
+            });
+            const files = walk(distDir);
+            const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+            if (!html.includes("/branchnook/")) {
+              console.error("Expected /branchnook/ base path in dist-demo/index.html");
+              process.exit(1);
+            }
+            const forbiddenExt = files.filter((f) => /\.(wasm|ttf|otf|woff2?|pdf|map)$/i.test(f));
+            if (forbiddenExt.length > 0) {
+              console.error("Forbidden asset extensions in dist-demo:", forbiddenExt);
+              process.exit(1);
+            }
+            const forbiddenMarkers = [
+              "FamilyKeepsake",
+              "generateKeepsakePdf",
+              "MembersAndInvitesDrawer",
+              "@example.test",
+              "source-note",
+              "/api/"
+            ];
+            for (const f of files) {
+              if (!/\.(html|js|css|svg)$/i.test(f)) continue;
+              const content = fs.readFileSync(f, "utf8");
+              for (const marker of forbiddenMarkers) {
+                if (content.includes(marker)) {
+                  console.error(`Forbidden marker "${marker}" found in ${path.relative(distDir, f)}`);
+                  process.exit(1);
+                }
+              }
+            }
+            console.log(`Isolation scan passed across ${files.length} emitted dist-demo files.`);
+          '
+
+      - name: Run runner-only Chrome headless CDP acceptance
+        if: runner.os == 'Linux'
+        run: node scripts/ci-demo-browser-acceptance.mjs

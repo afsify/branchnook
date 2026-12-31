@@ -76,7 +76,7 @@ export function DemoListView({
           No matching people found for “{trimmedQuery}”
         </p>
         <p className="bn-demo-empty-sub">
-          Try a different English or Malayalam name, or clear the search filter.
+          Try a different name, or clear the search filter.
         </p>
         <button
           type="button"

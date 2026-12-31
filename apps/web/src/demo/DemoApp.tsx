@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CenterRequest } from "../components/TreeCanvas";
 import { useTheme, type ThemePreference } from "../theme/useTheme";
-import { DEMO_FAMILY_TREE } from "../tree/demoFixture";
 import {
   getCollapsedAncestorsToExpand,
   searchPeople,
 } from "../tree/searchAndLineage";
 import { AncestorsView } from "./AncestorsView";
 import { BrandMark } from "./BrandMark";
+import { DEMO_ENGLISH_FAMILY_TREE } from "./demoFixture";
+import { DemoLandingPage } from "./DemoLandingPage";
 import { DemoListView } from "./DemoListView";
 import { DemoPersonInspector } from "./DemoPersonInspector";
 import { DemoTreeCanvas } from "./DemoTreeCanvas";
@@ -16,6 +17,11 @@ import { useDemoPalette, type DemoPalette } from "./useDemoPalette";
 
 type ViewMode = "tree" | "list" | "ancestors";
 type TreeScope = "focused" | "full";
+type DemoRoute = "landing" | "explore";
+
+function isExploreHash(hash: string): boolean {
+  return /^#\/?explore(?:[/?#]|$)/i.test(hash.trim());
+}
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: "light", label: "Light" },
@@ -29,7 +35,7 @@ const PALETTE_OPTIONS: { value: DemoPalette; label: string }[] = [
   { value: "terracotta", label: "Terracotta" },
 ];
 
-const DEFAULT_SELECTED_ID = "676910000000000000000107"; // Aarav Arun
+const DEFAULT_SELECTED_ID = "676910000000000000000107"; // Leo Brooks
 
 function formatYearMeta(
   birthYear: number | null,
@@ -40,7 +46,87 @@ function formatYearMeta(
   return `Born ${b}`;
 }
 
+interface DemoExplorerProps {
+  palette: DemoPalette;
+  onPaletteChange: (next: DemoPalette) => void;
+  preference: ThemePreference;
+  onPreferenceChange: (next: ThemePreference) => void;
+  focusHeadingOnMount?: boolean;
+}
+
+interface DemoRouteState {
+  route: DemoRoute;
+  focusOnTransition: boolean;
+}
+
 export function DemoApp() {
+  const { preference, setPreference } = useTheme();
+  const { palette, setPalette } = useDemoPalette();
+  const [routeState, setRouteState] = useState<DemoRouteState>(() => ({
+    route:
+      typeof window !== "undefined" && isExploreHash(window.location.hash)
+        ? "explore"
+        : "landing",
+    focusOnTransition: false,
+  }));
+  const { route, focusOnTransition } = routeState;
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const nextRoute: DemoRoute = isExploreHash(window.location.hash)
+        ? "explore"
+        : "landing";
+      setRouteState((prev) =>
+        prev.route === nextRoute
+          ? prev
+          : { route: nextRoute, focusOnTransition: true }
+      );
+    };
+    window.addEventListener("hashchange", syncRoute);
+    window.addEventListener("popstate", syncRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncRoute);
+      window.removeEventListener("popstate", syncRoute);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.title =
+      route === "explore"
+        ? "BranchNook — Interactive Demo"
+        : "BranchNook — Family Tree Workspace";
+  }, [route]);
+
+  if (route === "landing") {
+    return (
+      <DemoLandingPage
+        palette={palette}
+        onPaletteChange={setPalette}
+        preference={preference}
+        onPreferenceChange={setPreference}
+        focusHeadingOnMount={focusOnTransition}
+      />
+    );
+  }
+
+  return (
+    <DemoExplorer
+      palette={palette}
+      onPaletteChange={setPalette}
+      preference={preference}
+      onPreferenceChange={setPreference}
+      focusHeadingOnMount={focusOnTransition}
+    />
+  );
+}
+
+function DemoExplorer({
+  palette,
+  onPaletteChange: setPalette,
+  preference,
+  onPreferenceChange: setPreference,
+  focusHeadingOnMount = false,
+}: DemoExplorerProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("tree");
   const [treeScope, setTreeScope] = useState<TreeScope>("focused");
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(
@@ -63,6 +149,8 @@ export function DemoApp() {
   const lastInitiatorRef = useRef<HTMLElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const activeMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const exploreHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const expandTreeBtnRef = useRef<HTMLButtonElement | null>(null);
   const closeExpandedBtnRef = useRef<HTMLButtonElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
@@ -70,21 +158,27 @@ export function DemoApp() {
   const controlsBarRef = useRef<HTMLDivElement | null>(null);
   const expandedDialogRef = useRef<HTMLDivElement | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
-  const { preference, setPreference } = useTheme();
-  const { palette, setPalette } = useDemoPalette();
+
+  useEffect(() => {
+    if (focusHeadingOnMount) {
+      exploreHeadingRef.current?.focus();
+    }
+  }, [focusHeadingOnMount]);
 
   useEffect(() => {
     if (!showMenu) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         event.stopPropagation();
         setShowMenu(false);
-        const visibleTrigger =
-          mobileMenuBtnRef.current &&
-          mobileMenuBtnRef.current.offsetParent !== null
-            ? mobileMenuBtnRef.current
-            : menuBtnRef.current;
-        visibleTrigger?.focus();
+        const opener = activeMenuTriggerRef.current;
+        activeMenuTriggerRef.current = null;
+        if (opener && opener.isConnected) {
+          opener.focus();
+        } else {
+          menuBtnRef.current?.focus();
+        }
       }
     };
     const onPointerDown = (event: MouseEvent) => {
@@ -111,9 +205,9 @@ export function DemoApp() {
 
   const activeCanvasTree = useMemo(() => {
     if (treeScope === "focused") {
-      return getFocusedBranchTree(DEMO_FAMILY_TREE, branchAnchorId);
+      return getFocusedBranchTree(DEMO_ENGLISH_FAMILY_TREE, branchAnchorId);
     }
-    return DEMO_FAMILY_TREE;
+    return DEMO_ENGLISH_FAMILY_TREE;
   }, [treeScope, branchAnchorId]);
 
   const handleSelectPerson = useCallback(
@@ -136,7 +230,7 @@ export function DemoApp() {
       captureInitiator();
       setCollapsedIds((prev) => {
         const toExpand = getCollapsedAncestorsToExpand(
-          DEMO_FAMILY_TREE,
+          DEMO_ENGLISH_FAMILY_TREE,
           personId,
           prev
         );
@@ -197,6 +291,7 @@ export function DemoApp() {
   }, []);
 
   const handleOpenExpandedTree = useCallback(() => {
+    setShowMenu(false);
     setIsCanvasExpanded(true);
     window.setTimeout(() => closeExpandedBtnRef.current?.focus(), 0);
   }, []);
@@ -326,17 +421,20 @@ export function DemoApp() {
   ]);
 
   const branchAnchorPerson =
-    DEMO_FAMILY_TREE.people.find((p) => p.id === branchAnchorId) ?? null;
+    DEMO_ENGLISH_FAMILY_TREE.people.find((p) => p.id === branchAnchorId) ??
+    null;
 
   const trimmedSearch = searchQuery.trim();
   const searchMatches = useMemo(() => {
     if (!trimmedSearch) return [];
-    return searchPeople(DEMO_FAMILY_TREE, trimmedSearch);
+    return searchPeople(DEMO_ENGLISH_FAMILY_TREE, trimmedSearch);
   }, [trimmedSearch]);
 
   const selectedPerson =
     selectedPersonId !== null
-      ? (DEMO_FAMILY_TREE.people.find((p) => p.id === selectedPersonId) ?? null)
+      ? (DEMO_ENGLISH_FAMILY_TREE.people.find(
+          (p) => p.id === selectedPersonId
+        ) ?? null)
       : null;
 
   return (
@@ -348,10 +446,14 @@ export function DemoApp() {
         aria-hidden={isCanvasExpanded || undefined}
       >
         <div className="bn-demo-header-left">
-          <div className="bn-brand">
+          <a
+            href="#/"
+            className="bn-brand bn-demo-brand-link"
+            aria-label="BranchNook overview"
+          >
             <BrandMark />
             <span>BranchNook</span>
-          </div>
+          </a>
 
           <div
             className="bn-demo-header-badge bn-demo-desktop-only"
@@ -404,7 +506,10 @@ export function DemoApp() {
               className="bn-control-btn bn-demo-desktop-only"
               aria-expanded={showMenu}
               aria-controls="bn-demo-appearance-menu"
-              onClick={() => setShowMenu((prev) => !prev)}
+              onClick={() => {
+                activeMenuTriggerRef.current = menuBtnRef.current;
+                setShowMenu((prev) => !prev);
+              }}
             >
               Appearance
             </button>
@@ -415,7 +520,10 @@ export function DemoApp() {
               className="bn-control-btn bn-demo-mobile-only"
               aria-expanded={showMenu}
               aria-controls="bn-demo-appearance-menu"
-              onClick={() => setShowMenu((prev) => !prev)}
+              onClick={() => {
+                activeMenuTriggerRef.current = mobileMenuBtnRef.current;
+                setShowMenu((prev) => !prev);
+              }}
             >
               Menu
             </button>
@@ -529,7 +637,11 @@ export function DemoApp() {
             </span>
           </div>
 
-          <h1 className="bn-demo-hero-title">
+          <h1
+            ref={exploreHeadingRef}
+            tabIndex={-1}
+            className="bn-demo-hero-title"
+          >
             {viewMode === "ancestors"
               ? "Trace your roots"
               : "Explore your family tree"}
@@ -598,14 +710,14 @@ export function DemoApp() {
         >
             <div className="bn-demo-search-wrap">
               <label htmlFor="bn-demo-search" className="bn-sr-only">
-                Search people by English or Malayalam name
+                Search people by name
               </label>
               <div className="bn-search-input-row">
                 <input
                   id="bn-demo-search"
                   type="search"
                   className="bn-search-input"
-                  placeholder="Search people · English / Malayalam"
+                  placeholder="Search names (e.g., Leo Brooks)"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -723,7 +835,7 @@ export function DemoApp() {
             >
               <div className="bn-demo-tree-stage-head">
                 <div>
-                  <p className="bn-demo-eyebrow">Nair–Menon family</p>
+                  <p className="bn-demo-eyebrow">Carter–Brooks family</p>
                   <h2 className="bn-demo-stage-title">
                     {treeScope === "focused" && branchAnchorPerson
                       ? `${branchAnchorPerson.displayName}’s branch`
@@ -794,7 +906,7 @@ export function DemoApp() {
             {/* Right / bottom inspector inside the same active dialog container */}
             <DemoPersonInspector
               person={selectedPerson}
-              tree={DEMO_FAMILY_TREE}
+              tree={DEMO_ENGLISH_FAMILY_TREE}
               isMobileExpanded={isMobileExpanded}
               onToggleMobileExpand={() => setIsMobileExpanded((prev) => !prev)}
               onSelectPerson={handleSelectPerson}
@@ -806,7 +918,7 @@ export function DemoApp() {
           <>
             <div className="bn-demo-main-content">
               <DemoListView
-                tree={DEMO_FAMILY_TREE}
+                tree={DEMO_ENGLISH_FAMILY_TREE}
                 searchQuery={searchQuery}
                 selectedPersonId={selectedPersonId}
                 onSelectPerson={handleSelectPerson}
@@ -816,7 +928,7 @@ export function DemoApp() {
             </div>
             <DemoPersonInspector
               person={selectedPerson}
-              tree={DEMO_FAMILY_TREE}
+              tree={DEMO_ENGLISH_FAMILY_TREE}
               isMobileExpanded={isMobileExpanded}
               onToggleMobileExpand={() => setIsMobileExpanded((prev) => !prev)}
               onSelectPerson={handleSelectPerson}
@@ -828,7 +940,7 @@ export function DemoApp() {
           <>
             <div className="bn-demo-main-content">
               <AncestorsView
-                tree={DEMO_FAMILY_TREE}
+                tree={DEMO_ENGLISH_FAMILY_TREE}
                 selectedPersonId={selectedPersonId}
                 onSelectPerson={handleSelectPerson}
                 onOpenInTree={handleOpenAndCenterPerson}
@@ -836,7 +948,7 @@ export function DemoApp() {
             </div>
             <DemoPersonInspector
               person={selectedPerson}
-              tree={DEMO_FAMILY_TREE}
+              tree={DEMO_ENGLISH_FAMILY_TREE}
               isMobileExpanded={isMobileExpanded}
               onToggleMobileExpand={() => setIsMobileExpanded((prev) => !prev)}
               onSelectPerson={handleSelectPerson}
