@@ -114,7 +114,7 @@ function launchHeadlessChrome(chromeBin, userDataDir) {
       if (match) {
         clearTimeout(timer);
         const wsUrl = new URL(match[1]);
-        resolve({ child, debugPort: Number(wsUrl.port) });
+        resolve({ child, debugPort: Number(wsUrl.port), browserWsUrl: wsUrl.href });
       }
     });
 
@@ -188,6 +188,48 @@ class CdpClient {
   }
 }
 
+// Use Chrome's own loopback browser endpoint, not the page-target socket.
+async function requestBrowserClose(wsUrl) {
+  if (!wsUrl) return;
+  await new Promise((resolve) => {
+    const ws = new WebSocket(wsUrl);
+    const finish = () => {
+      clearTimeout(timer);
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) ws.close();
+      resolve();
+    };
+    const timer = setTimeout(finish, 3000);
+    ws.addEventListener("open", () => {
+      try {
+        ws.send(JSON.stringify({ id: 1, method: "Browser.close" }));
+      } catch {
+        finish();
+      }
+    }, { once: true });
+    ws.addEventListener("message", (event) => {
+      const response = JSON.parse(event.data);
+      if (response.id === 1) finish();
+    });
+    // Chrome may terminate the socket before replying to Browser.close.
+    ws.addEventListener("close", finish, { once: true });
+    ws.addEventListener("error", finish, { once: true });
+  });
+}
+
+async function removeDisposableProfile(userDataDir) {
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    try {
+      await fs.promises.rm(userDataDir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const remaining = deadline - Date.now();
+      if (!["ENOTEMPTY", "EBUSY", "EPERM"].includes(error.code) || remaining <= 0) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(250, remaining)));
+    }
+  }
+}
+
 async function waitFor(fn, description, timeoutMs = 10000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -212,11 +254,13 @@ async function run() {
   console.log(`Loopback static server listening at ${baseUrl}`);
 
   let chromeChild = null;
+  let browserWsUrl = null;
   let cdp = null;
 
   try {
     const launched = await launchHeadlessChrome(chromeInfo.bin, userDataDir);
     chromeChild = launched.child;
+    browserWsUrl = launched.browserWsUrl;
 
     const targetsRes = await fetch(`http://127.0.0.1:${launched.debugPort}/json/list`);
     const targets = await targetsRes.json();
@@ -384,14 +428,17 @@ async function run() {
         const timer = setTimeout(() => { chromeChild.off("exit", onExit); resolve(false); }, timeoutMs);
         chromeChild.once("exit", onExit);
       });
-      chromeChild.kill("SIGTERM");
+      await requestBrowserClose(browserWsUrl);
       if (!(await waitForExit(5000))) {
-        chromeChild.kill("SIGKILL");
-        assert(await waitForExit(5000), "Runner-owned Chrome did not exit");
+        chromeChild.kill("SIGTERM");
+        if (!(await waitForExit(5000))) {
+          chromeChild.kill("SIGKILL");
+          assert(await waitForExit(5000), "Runner-owned Chrome did not exit");
+        }
       }
     }
     server.close();
-    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    await removeDisposableProfile(userDataDir);
   }
 }
 
