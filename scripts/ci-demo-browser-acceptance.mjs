@@ -375,11 +375,23 @@ async function run() {
     console.log("PASS: Runner headless Chrome CDP acceptance passed (landing, #/explore, 320/768/1440px, List keyboard Enter inspect, Ancestors, loopback-only network).");
   } finally {
     if (cdp) cdp.close();
-    if (chromeChild && !chromeChild.killed) {
+    if (chromeChild && chromeChild.exitCode === null && chromeChild.signalCode === null) {
+      // Stop only this runner-owned Chrome process and wait for it to finish
+      // flushing its disposable profile before removing the profile directory.
+      const waitForExit = (timeoutMs) => new Promise((resolve) => {
+        if (chromeChild.exitCode !== null || chromeChild.signalCode !== null) return resolve(true);
+        const onExit = () => { clearTimeout(timer); resolve(true); };
+        const timer = setTimeout(() => { chromeChild.off("exit", onExit); resolve(false); }, timeoutMs);
+        chromeChild.once("exit", onExit);
+      });
       chromeChild.kill("SIGTERM");
+      if (!(await waitForExit(5000))) {
+        chromeChild.kill("SIGKILL");
+        assert(await waitForExit(5000), "Runner-owned Chrome did not exit");
+      }
     }
     server.close();
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
 
