@@ -1,0 +1,61 @@
+name: Disposable synthetic Mongo probe qualification
+
+on:
+  push:
+    branches:
+      - ci/synthetic-mongo-probe
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branchnook-synthetic-mongo-probe-ci
+  cancel-in-progress: false
+
+jobs:
+  synthetic-mongo-probe:
+    if: github.repository == 'afsify/branchnook' && github.ref == 'refs/heads/ci/synthetic-mongo-probe' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout exact isolated candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify parent and addition-only source manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/ci/synthetic-mongo-probe"
+          test "$GITHUB_EVENT_NAME" = "push"
+          test "$GITHUB_REPOSITORY" = "afsify/branchnook"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          parent="$(git rev-parse HEAD^)"
+          test "$parent" = "35c00e964628068179cb89719fe2236ff4215482"
+          expected="$(printf '%s\n' \
+            $'A\t.github/workflows/test-synthetic-mongo-probe-ci.yml' \
+            $'A\tdocs/ci-synthetic-mongo-probe-qualification.md' \
+            $'A\tscripts/ci-synthetic-mongo-probe-policy.mjs' \
+            $'A\tscripts/ci-synthetic-mongo-probe.mjs' \
+            $'A\ttests/synthetic/ci-synthetic-mongo-probe-policy.test.mjs' | LC_ALL=C sort)"
+          observed="$(git diff --no-renames --name-status "$parent" HEAD | LC_ALL=C sort)"
+          test "$observed" = "$expected"
+          test "$(git rev-list --count "$parent..HEAD")" = "1"
+          test "$(git hash-object scripts/ci-synthetic-db-guard.mjs)" = "f305237877244a8290c131e11774c1b5a9b2b7f5"
+          test "$(git hash-object tests/synthetic/ci-synthetic-db-guard.test.mjs)" = "e1a59916b150534fed7664aa93200d4b2858a059"
+
+      - name: Verify preinstalled Node and pure guard/policy tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'if (Number(process.versions.node.split(".")[0]) < 20) throw new Error("Preinstalled Node 20+ required")'
+          test -x /usr/bin/docker
+          node --test tests/synthetic/ci-synthetic-db-guard.test.mjs tests/synthetic/ci-synthetic-mongo-probe-policy.test.mjs
+
+      - name: Single owned network-none Mongo probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/ci-synthetic-mongo-probe.mjs
