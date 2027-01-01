@@ -1,0 +1,51 @@
+name: Synthetic database guard unit qualification
+
+on:
+  push:
+    branches:
+      - ci/synthetic-db-guard
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branchnook-synthetic-db-guard-ci
+  cancel-in-progress: false
+
+jobs:
+  synthetic-guard-unit:
+    if: github.repository == 'afsify/branchnook' && github.ref == 'refs/heads/ci/synthetic-db-guard' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout exact isolated candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2, verified public tag
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify parent and addition-only source manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/ci/synthetic-db-guard"
+          test "$GITHUB_EVENT_NAME" = "push"
+          test "$GITHUB_REPOSITORY" = "afsify/branchnook"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          parent="$(git rev-parse HEAD^)"
+          test "$parent" = "64e66ad5647096410f5c2a86a278f8bfe5202d0f"
+          expected="$(printf '%s\n' \
+            $'A\t.github/workflows/test-synthetic-db-guard-ci.yml' \
+            $'A\tdocs/ci-synthetic-db-guard-unit-qualification.md' \
+            $'A\tscripts/ci-synthetic-db-guard.mjs' \
+            $'A\ttests/synthetic/ci-synthetic-db-guard.test.mjs' | LC_ALL=C sort)"
+          observed="$(git diff --no-renames --name-status "$parent" HEAD | LC_ALL=C sort)"
+          test "$observed" = "$expected"
+          test "$(git rev-list --count "$parent..HEAD")" = "1"
+
+      - name: Verify preinstalled Node and run dependency-free unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'if (Number(process.versions.node.split(".")[0]) < 20) throw new Error("Preinstalled Node 20+ required")'
+          node --test tests/synthetic/ci-synthetic-db-guard.test.mjs
