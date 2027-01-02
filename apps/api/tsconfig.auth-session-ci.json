@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist-auth-session-ci",
+    "types": ["node"],
+    "allowJs": true,
+    "noEmitOnError": true
+  },
+  "include": [],
+  "files": [
+    "src/auth/auth.ts",
+    "src/auth/requiredAuthSecret.mjs",
+    "src/auth/requiredAuthSecret.d.mts",
+    "src/lib/logger.ts",
+    "src/lib/mailer.ts",
+    "src/middleware/requireAuth.ts",
+    "src/middleware/cacheControl.ts",
+    "tests/synthetic/authSyntheticSession.test.ts"
+  ]
+}

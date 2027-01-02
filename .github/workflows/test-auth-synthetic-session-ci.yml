@@ -1,0 +1,44 @@
+name: Seed-free synthetic auth session qualification
+on:
+  push:
+    branches: [ci/auth-synthetic-session]
+permissions:
+  contents: read
+concurrency:
+  group: branchnook-auth-synthetic-session
+  cancel-in-progress: false
+jobs:
+  auth-session:
+    if: github.repository == 'afsify/branchnook' && github.ref == 'refs/heads/ci/auth-synthetic-session' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact reviewed candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact parent, additions and qualified launcher
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = afsify/branchnook
+          test "$GITHUB_REF" = refs/heads/ci/auth-synthetic-session
+          test "$GITHUB_EVENT_NAME" = push
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          parent=de43e3f23575305c66a9c3883426948143f99af8
+          test "$(git rev-parse HEAD^)" = "$parent"
+          test "$(git rev-list --count "$parent..HEAD")" = 1
+          expected="$(printf '%s\n' \
+            $'A\t.github/workflows/test-auth-synthetic-session-ci.yml' \
+            $'A\tapps/api/tests/synthetic/authSyntheticSession.test.ts' \
+            $'A\tapps/api/tsconfig.auth-session-ci.json' \
+            $'A\tdocs/ci-auth-synthetic-session.md' \
+            $'A\tscripts/ci-auth-synthetic-session.mjs' | LC_ALL=C sort)"
+          test "$(git diff --no-renames --name-status "$parent" HEAD | LC_ALL=C sort)" = "$expected"
+          test "$(git hash-object scripts/ci-synthetic-db-guard.mjs)" = f305237877244a8290c131e11774c1b5a9b2b7f5
+          test "$(git hash-object scripts/ci-synthetic-mongo-probe-policy.mjs)" = afbe27a9e8d490e5a1d15b95d1f07e9f50b41dd0
+          test "$(git hash-object scripts/ci-synthetic-session-launcher.mjs)" = 647aa0d18f21067b845392f835022507394c8cc2
+          test "$(git hash-object package-lock.json)" = c7adc27f405190254b2b3219413534efd9e0b4de
+      - name: Qualify actual auth middleware with disposable synthetic session fixture
+        run: node scripts/ci-auth-synthetic-session.mjs
