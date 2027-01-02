@@ -4,6 +4,7 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import type { Db, MongoClient } from "mongodb";
 import type { Logger } from "pino";
 import { logger as defaultLogger } from "../lib/logger.js";
+import { readRequiredAuthSecret } from "./requiredAuthSecret.mjs";
 import {
   getDefaultSmtpConfig,
   sendOtpEmail,
@@ -31,31 +32,24 @@ function resolveTrustedOrigins(): string[] {
   return parsed.length > 0 ? parsed : ["http://127.0.0.1:5173"];
 }
 
-function resolveAuthSecret(): string {
-  const envSecret = process.env.BETTER_AUTH_SECRET;
-  if (process.env.NODE_ENV === "production" && !envSecret) {
-    throw new Error(
-      "BETTER_AUTH_SECRET environment variable is required in production."
-    );
-  }
-  return envSecret ?? "branchnook-local-dev-secret-not-for-prod-32chars";
-}
-
 export function createAuth({
   db,
   client,
   logger = defaultLogger,
-  smtpConfig = getDefaultSmtpConfig(),
+  smtpConfig,
   otpRateLimitMax = 5,
   relaxAuthRateLimitForTests = false,
 }: CreateAuthOptions) {
+  const secret = readRequiredAuthSecret(process.env);
+  const resolvedSmtpConfig =
+    smtpConfig === undefined ? getDefaultSmtpConfig() : smtpConfig;
   const baseURL = process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:4000";
   const allowRelaxedAuthRateLimit =
     relaxAuthRateLimitForTests && process.env.NODE_ENV !== "production";
 
   return betterAuth({
     database: mongodbAdapter(db, { client }),
-    secret: resolveAuthSecret(),
+    secret,
     baseURL,
     trustedOrigins: resolveTrustedOrigins(),
     advanced: {
@@ -112,7 +106,7 @@ export function createAuth({
         storeOTP: "hashed",
         overrideDefaultEmailVerification: true,
         sendVerificationOTP: async ({ email, otp, type }) => {
-          await sendOtpEmail({ to: email, otp, type }, smtpConfig, logger);
+          await sendOtpEmail({ to: email, otp, type }, resolvedSmtpConfig, logger);
         },
       }),
     ],

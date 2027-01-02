@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-auth-wiring-ci",
+    "noEmitOnError": true
+  },
+  "include": [],
+  "files": [
+    "src/auth/auth.ts",
+    "src/auth/requiredAuthSecret.mjs",
+    "src/auth/requiredAuthSecret.d.mts"
+  ]
+}
