@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {"rootDir":"src","outDir":"dist-pair-key-ci","types":["node"],"noEmitOnError":true},
+  "include": [],
+  "files": ["src/db/models.ts","src/db/pairKey.ts","src/services/treeService.ts"]
+}

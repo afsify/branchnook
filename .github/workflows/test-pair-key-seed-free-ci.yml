@@ -1,0 +1,94 @@
+name: Seed-free pair key extraction qualification
+on:
+  push:
+    branches: [ci/pair-key-seed-free]
+permissions:
+  contents: read
+concurrency:
+  group: branchnook-pair-key-seed-free
+  cancel-in-progress: false
+jobs:
+  pair-key:
+    if: github.repository == 'afsify/branchnook' && github.ref == 'refs/heads/ci/pair-key-seed-free' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact parent, source delta and dependency pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = afsify/branchnook
+          test "$GITHUB_REF" = refs/heads/ci/pair-key-seed-free
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_SHA" = "$(git rev-parse HEAD)"
+          parent=a57e6fc04c2055ba631b341dd3cc9b5ea4d9f94a
+          test "$(git rev-parse HEAD^)" = "$parent"
+          test "$(git rev-list --count "$parent..HEAD")" = 1
+          expected="$(printf '%s\n' \
+            $'A\t.github/workflows/test-pair-key-seed-free-ci.yml' \
+            $'A\tapps/api/src/db/pairKey.ts' \
+            $'M\tapps/api/src/services/treeService.ts' \
+            $'A\tapps/api/tests/synthetic/pairKey.test.mjs' \
+            $'A\tapps/api/tsconfig.pair-key-ci.json' \
+            $'A\tdocs/ci-pair-key-seed-free.md' | LC_ALL=C sort)"
+          test "$(git diff --no-renames --name-status "$parent" HEAD | LC_ALL=C sort)" = "$expected"
+          test "$(git rev-parse "$parent:apps/api/src/services/treeService.ts")" = 1e760f11cd0d1f5372adc67c2ba67e178c1fe37b
+          test "$(git hash-object apps/api/src/db/models.ts)" = 2c0187a428438e96cf44ceeab56febc7a64dbce0
+          test "$(git hash-object package-lock.json)" = c7adc27f405190254b2b3219413534efd9e0b4de
+          test "$(git hash-object package.json)" = 572803a3f62736669e24da51e564975139b1bddd
+          test "$(git hash-object apps/api/package.json)" = b370d05224a120d6ec672e494bfd0a489b529f13
+          test "$(git hash-object apps/web/package.json)" = 369f65ba2cfeac8a7357b3902fa6ae80e157f2c6
+          test "$(git hash-object tsconfig.base.json)" = 0e4bf7be327b4ea418f0a6921a15f3e2b0db4a97
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          old=subprocess.check_output(["git","show","HEAD^:apps/api/src/services/treeService.ts"])
+          before=b'import { makePairKey } from "../db/seed.js";'
+          after=b'import { makePairKey } from "../db/pairKey.js";'
+          assert old.count(before)==1 and old.count(b"makePairKey(")==2
+          assert Path("apps/api/src/services/treeService.ts").read_bytes()==old.replace(before,after)
+          print("PAIR_KEY_CALLER_IMPORT_ONLY_VERIFIED")
+          PY
+          for key in MONGODB_URI TEST_MONGODB_URI DATABASE_URL BETTER_AUTH_SECRET BETTER_AUTH_SECRETS AUTH_SECRET BETTER_AUTH_URL SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD RESEND_API_KEY NPM_TOKEN NODE_AUTH_TOKEN; do
+            if [[ -v "$key" ]]; then echo "Ambient service configuration rejected"; exit 1; fi
+          done
+      - name: Typecheck, emit and test exact seed-free staged closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d /tmp/bnci-pair-key-XXXXXXXX)"
+          cleanup() {
+            if [[ "$stage" =~ ^/tmp/bnci-pair-key-[a-zA-Z0-9]{8}$ && -d "$stage" && ! -L "$stage" ]]; then
+              rm -rf -- "$stage"
+              test ! -e "$stage"
+            else
+              return 1
+            fi
+          }
+          trap cleanup EXIT
+          mkdir -p "$stage/work" "$stage/npm"
+          : > "$stage/npm/user.npmrc"
+          : > "$stage/npm/global.npmrc"
+          for path in package.json package-lock.json tsconfig.base.json apps/api/package.json apps/web/package.json apps/api/src/db/models.ts apps/api/src/db/pairKey.ts apps/api/src/services/treeService.ts apps/api/tsconfig.pair-key-ci.json apps/api/tests/synthetic/pairKey.test.mjs; do
+            mkdir -p "$stage/work/$(dirname "$path")"
+            cp -- "$path" "$stage/work/$path"
+            cmp -s -- "$path" "$stage/work/$path"
+          done
+          cd "$stage/work"
+          test ! -e apps/api/src/db/seed.ts
+          test "$(find apps/api/src -type f | LC_ALL=C sort)" = "$(printf '%s\n' apps/api/src/db/models.ts apps/api/src/db/pairKey.ts apps/api/src/services/treeService.ts)"
+          env -i PATH="$PATH" HOME="$stage/npm" CI=true npm ci --workspace=@branchnook/api --include-workspace-root --include=dev --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org --userconfig="$stage/npm/user.npmrc" --globalconfig="$stage/npm/global.npmrc" --cache="$stage/npm/cache"
+          test "$(git hash-object package-lock.json)" = c7adc27f405190254b2b3219413534efd9e0b4de
+          env -i PATH="$PATH" HOME="$stage/npm" CI=true node node_modules/typescript/bin/tsc --project apps/api/tsconfig.pair-key-ci.json
+          test "$(find apps/api/dist-pair-key-ci -type f | LC_ALL=C sort)" = "$(printf '%s\n' apps/api/dist-pair-key-ci/db/models.js apps/api/dist-pair-key-ci/db/pairKey.js apps/api/dist-pair-key-ci/services/treeService.js)"
+          test ! -e apps/api/dist-pair-key-ci/db/seed.js
+          echo PAIR_KEY_SEED_FREE_TYPECHECK_AND_EMIT_OK
+          env -i PATH="$PATH" HOME="$stage/npm" CI=true NODE_ENV=test node --test apps/api/tests/synthetic/pairKey.test.mjs
+          cd /
+          cleanup
+          trap - EXIT
+          echo PAIR_KEY_OWNED_STAGE_CLEANUP_OK

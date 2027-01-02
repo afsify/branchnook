@@ -5,7 +5,7 @@ import {
   PersonModel,
   RelationshipModel,
 } from "../db/models.js";
-import { makePairKey } from "../db/seed.js";
+import { makePairKey } from "../db/pairKey.js";
 
 export type LifeStatus = "living" | "deceased" | "unknown";
 export type RelativeRelation = "child" | "parent" | "partner" | "sibling";
