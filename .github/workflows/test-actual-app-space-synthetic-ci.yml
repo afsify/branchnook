@@ -1,0 +1,45 @@
+name: Seed-free actual application workspace qualification
+on:
+  push:
+    branches: [ci/actual-app-space-synthetic]
+permissions:
+  contents: read
+concurrency:
+  group: branchnook-actual-app-space-synthetic
+  cancel-in-progress: false
+jobs:
+  actual-app-space:
+    if: github.repository == 'afsify/branchnook' && github.ref == 'refs/heads/ci/actual-app-space-synthetic' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify exact scope and qualified public closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = afsify/branchnook
+          test "$GITHUB_REF" = refs/heads/ci/actual-app-space-synthetic
+          test "$GITHUB_EVENT_NAME" = push
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          parent=d763d9cbfec7d552c841f34ed606f063608c156a
+          test "$(git rev-parse HEAD^)" = "$parent"
+          test "$(git rev-list --count "$parent..HEAD")" = 1
+          expected="$(printf '%s\n' \
+            $'A\t.github/workflows/test-actual-app-space-synthetic-ci.yml' \
+            $'A\tapps/api/tests/synthetic/actualAppSpaces.test.ts' \
+            $'A\tapps/api/tsconfig.actual-app-space-ci.json' \
+            $'A\tdocs/ci-actual-app-space-synthetic.md' \
+            $'A\tscripts/ci-actual-app-space-synthetic.mjs' | LC_ALL=C sort)"
+          test "$(git diff --no-renames --name-status "$parent" HEAD | LC_ALL=C sort)" = "$expected"
+          test "$(git hash-object scripts/ci-synthetic-db-guard.mjs)" = f305237877244a8290c131e11774c1b5a9b2b7f5
+          test "$(git hash-object scripts/ci-synthetic-mongo-probe-policy.mjs)" = afbe27a9e8d490e5a1d15b95d1f07e9f50b41dd0
+          test "$(git hash-object scripts/ci-auth-synthetic-session.mjs)" = e766e61cd5304ce1b7f3355490e2870cca5bf51c
+          test "$(git hash-object apps/api/src/db/pairKey.ts)" = c71c3157eb3df91b740ce4df8554401f21116e43
+          test "$(git hash-object apps/api/src/services/treeService.ts)" = 061e0e3d37f20a5eb5477fa07c95ef7b61d12968
+          test "$(git hash-object package-lock.json)" = c7adc27f405190254b2b3219413534efd9e0b4de
+      - name: Qualify actual app auth and private space routes using isolated Mongo
+        run: node scripts/ci-actual-app-space-synthetic.mjs

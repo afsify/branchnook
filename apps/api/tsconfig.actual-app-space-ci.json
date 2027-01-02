@@ -1,0 +1,10 @@
+{
+  "extends":"../../tsconfig.base.json",
+  "compilerOptions":{"rootDir":".","outDir":"dist-actual-app-space-ci","types":["node"],"allowJs":true,"noEmitOnError":true},
+  "include":[],
+  "files":["src/auth/auth.ts","src/auth/requiredAuthSecret.mjs","src/auth/requiredAuthSecret.d.mts",
+    "src/lib/logger.ts","src/lib/mailer.ts","src/middleware/requireAuth.ts","src/middleware/cacheControl.ts",
+    "src/app.ts","src/routes/inviteRoutes.ts","src/routes/spaceRoutes.ts","src/middleware/requireSpaceRole.ts",
+    "src/services/inviteAndMemberService.ts","src/services/spaceService.ts","src/services/treeService.ts",
+    "src/db/models.ts","src/db/pairKey.ts","tests/synthetic/actualAppSpaces.test.ts"]
+}
